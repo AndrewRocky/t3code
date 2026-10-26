@@ -32,6 +32,7 @@ const DRIVERS_WITH_REPLAY_FIXTURE_FILES = new Set([
   "codex",
   "cursor",
   "fx",
+  "hermes",
   "kiro",
   "muse",
   "opencode",
