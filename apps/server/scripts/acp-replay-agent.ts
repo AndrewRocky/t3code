@@ -22,6 +22,8 @@ interface LogicalFrame {
   readonly params?: unknown;
   readonly result?: unknown;
   readonly error?: unknown;
+  /** A response that answered the newest open request of its method, not the oldest. */
+  readonly answers?: "newest";
 }
 
 interface JsonRpcMessage {
@@ -74,7 +76,8 @@ let cursor = resumedCursor();
 let stopped = false;
 let nextAgentRequestId = 1;
 // Several requests of one method can be open at once (a prompt steer is a second
-// session/prompt while the first runs), so responses pair first-in-first-out per method.
+// session/prompt while the first runs), so responses pair first-in-first-out per method,
+// unless the recorded response says it answered the newest (`answers: "newest"`).
 const pendingClientRequestIds = new Map<string, Array<string | number>>();
 const pendingAgentRequestMethods = new Map<string, string>();
 
@@ -168,9 +171,12 @@ function send(message: JsonRpcMessage): void {
   process.stdout.write(`${JSON.stringify(message)}\n`);
 }
 
-function pendingClientRequestId(method: string): string | number | undefined {
+function pendingClientRequestId(
+  method: string,
+  answers: LogicalFrame["answers"],
+): string | number | undefined {
   const ids = pendingClientRequestIds.get(method);
-  const id = ids?.shift();
+  const id = answers === "newest" ? ids?.pop() : ids?.shift();
   if (ids !== undefined && ids.length === 0) pendingClientRequestIds.delete(method);
   return id;
 }
@@ -228,7 +234,7 @@ function inboundMessage(recorded: LogicalFrame): JsonRpcMessage | undefined {
       };
     }
     case "response": {
-      const id = pendingClientRequestId(frame.method);
+      const id = pendingClientRequestId(frame.method, frame.answers);
       if (id === undefined) {
         stopWithFailure(`No pending client request for ${frame.method}`, frame);
         return undefined;
