@@ -61,6 +61,8 @@ import {
 } from "./kiro_permission_modes/output.ts";
 import { kiroSubagentInterruptInput } from "./kiro_subagent_interrupt/input.ts";
 import { assertKiroSubagentInterruptOutput } from "./kiro_subagent_interrupt/output.ts";
+import { assertHermesBackgroundSubagentOutput } from "./hermes_background_subagent/hermes_output.ts";
+import { hermesBackgroundSubagentInput } from "./hermes_background_subagent/input.ts";
 import { assertClaudeMessageSteeringOutput } from "./message_steering/claude_output.ts";
 import { assertMessageSteeringOutput } from "./message_steering/codex_output.ts";
 import { assertCursorMessageSteeringOutput } from "./message_steering/cursor_output.ts";
@@ -695,6 +697,22 @@ export const ORCHESTRATOR_REPLAY_FIXTURES: ReadonlyArray<OrchestratorReplayFixtu
         ),
         modelSelection: KIRO_MODEL_SELECTION,
         assertOutput: assertKiroSubagentInterruptOutput,
+      },
+    ],
+  },
+  {
+    name: "hermes_background_subagent",
+    buildInput: hermesBackgroundSubagentInput,
+    providers: [
+      {
+        driver: ProviderDriverKind.make("hermes"),
+        transcriptFile: new URL(
+          "./hermes_background_subagent/hermes_transcript.ndjson",
+          import.meta.url,
+        ),
+        modelSelection: HERMES_MODEL_SELECTION,
+        runContinuationWorker: true,
+        assertOutput: assertHermesBackgroundSubagentOutput,
       },
     ],
   },
