@@ -63,6 +63,8 @@ import { kiroSubagentInterruptInput } from "./kiro_subagent_interrupt/input.ts";
 import { assertKiroSubagentInterruptOutput } from "./kiro_subagent_interrupt/output.ts";
 import { assertHermesBackgroundSubagentOutput } from "./hermes_background_subagent/hermes_output.ts";
 import { hermesBackgroundSubagentInput } from "./hermes_background_subagent/input.ts";
+import { assertHermesEffortOutput } from "./hermes_effort/hermes_output.ts";
+import { HERMES_EFFORT_LEVEL, hermesEffortInput } from "./hermes_effort/input.ts";
 import { assertClaudeMessageSteeringOutput } from "./message_steering/claude_output.ts";
 import { assertMessageSteeringOutput } from "./message_steering/codex_output.ts";
 import { assertCursorMessageSteeringOutput } from "./message_steering/cursor_output.ts";
@@ -703,6 +705,21 @@ export const ORCHESTRATOR_REPLAY_FIXTURES: ReadonlyArray<OrchestratorReplayFixtu
         modelSelection: HERMES_MODEL_SELECTION,
         runContinuationWorker: true,
         assertOutput: assertHermesBackgroundSubagentOutput,
+      },
+    ],
+  },
+  {
+    name: "hermes_effort",
+    buildInput: hermesEffortInput,
+    providers: [
+      {
+        driver: ProviderDriverKind.make("hermes"),
+        transcriptFile: new URL("./hermes_effort/hermes_transcript.ndjson", import.meta.url),
+        modelSelection: {
+          ...HERMES_MODEL_SELECTION,
+          options: [{ id: "reasoning_effort", value: HERMES_EFFORT_LEVEL }],
+        },
+        assertOutput: assertHermesEffortOutput,
       },
     ],
   },
