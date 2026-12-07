@@ -42,7 +42,7 @@ import { syncHermesCommandRules } from "./commandRules.ts";
 import { makeHermesDelegationWatcher, makeHermesLedgerReader } from "./delegations.ts";
 import { pinHermesHome } from "./home.ts";
 import { HermesRuntimeRegistry } from "./runtime.ts";
-import { makeHermesAdmissionReader } from "./workState.ts";
+import { makeHermesAdmissionReader, makeHermesNotifyingProcessReader } from "./workState.ts";
 import {
   buildHermesModelsFromSessionModelState,
   buildInitialHermesProviderSnapshot,
@@ -199,11 +199,24 @@ export const HermesDriver: ProviderDriver<HermesSettings, HermesDriverEnv, Herme
       registry,
       readLedger: makeHermesLedgerReader(stateDb),
     });
+    const readNotifyingProcesses = makeHermesNotifyingProcessReader({
+      stateDb,
+      processes: path.join(settings.homePath, "processes.json"),
+    });
 
     const orchestrationAdapter = yield* makeHermesAdapterV2Driver({
       registry,
       onDelegationDispatched: delegations.track,
-      pendingBackgroundWork: delegations.pendingBackgroundWork,
+      // A command that notifies starts a turn the thread should still show live.
+      pendingBackgroundWork: (threadId) =>
+        delegations.pendingBackgroundWork(threadId).pipe(
+          Effect.flatMap((pending) => {
+            const sessionId = registry.get(threadId)?.sessionId();
+            return pending || sessionId === undefined
+              ? Effect.succeed(pending)
+              : readNotifyingProcesses(sessionId);
+          }),
+        ),
       readAdmissions: makeHermesAdmissionReader(stateDb),
       beforeSpawn: syncConfig,
       onModelsDiscovered: (modelState, configOptions) =>

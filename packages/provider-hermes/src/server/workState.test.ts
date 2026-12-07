@@ -7,7 +7,11 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import { expect } from "vite-plus/test";
 
-import { hermesSessionBusy, makeHermesAdmissionReader } from "./workState.ts";
+import {
+  hermesSessionBusy,
+  makeHermesAdmissionReader,
+  makeHermesNotifyingProcessReader,
+} from "./workState.ts";
 
 /** The admissions table as Hermes creates it (`hermes_state_common.py`). */
 const SESSION_ADMISSIONS_DDL = `CREATE TABLE session_admissions (
@@ -100,6 +104,73 @@ it.layer(NodeServices.layer)("makeHermesAdmissionReader", (it) => {
       expect(
         yield* makeHermesAdmissionReader(path.join(store.directory, "missing.db"))("s-idle"),
       ).toBeUndefined();
+    }),
+  );
+});
+
+/** A `processes.json` entry as the gateway writes one, running as this test process. */
+const job = (fields: Record<string, unknown>) => ({
+  session_id: "proc_1",
+  command: "sleep 200",
+  pid: process.pid,
+  pid_scope: "host",
+  parent_session_id: "s-tip",
+  notify_on_complete: true,
+  watch_patterns: [],
+  ...fields,
+});
+
+it.layer(NodeServices.layer)("makeHermesNotifyingProcessReader", (it) => {
+  it.effect("finds a running command that will start a turn of the session's", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const store = yield* makeStore();
+      store.session("s-root", { endReason: "compression" });
+      store.session("s-tip", { parent: "s-root" });
+      store.session("s-other");
+      store.close();
+      const processes = path.join(store.directory, "processes.json");
+      const read = makeHermesNotifyingProcessReader({ stateDb: store.databasePath, processes });
+
+      yield* fs.writeFileString(
+        processes,
+        JSON.stringify([
+          job({ parent_session_id: "s-other" }),
+          job({ notify_on_complete: false }),
+          // The gateway that started it died with it, and left the entry behind. No pid_max
+          // reaches this pid.
+          job({ pid: 2 ** 22 + 1 }),
+        ]),
+      );
+      expect(yield* read("s-root")).toBe(false);
+
+      yield* fs.writeFileString(processes, JSON.stringify([job({})]));
+      expect(yield* read("s-root")).toBe(true);
+
+      yield* fs.writeFileString(
+        processes,
+        JSON.stringify([job({ notify_on_complete: false, watch_patterns: ["READY"] })]),
+      );
+      expect(yield* read("s-root")).toBe(true);
+    }),
+  );
+
+  it.effect("matches the session itself without a store, and nothing without a process list", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-hermes-processes-" });
+      const processes = path.join(directory, "processes.json");
+      const read = makeHermesNotifyingProcessReader({
+        stateDb: path.join(directory, "missing.db"),
+        processes,
+      });
+
+      expect(yield* read("s-tip")).toBe(false);
+      yield* fs.writeFileString(processes, JSON.stringify([job({})]));
+      expect(yield* read("s-tip")).toBe(true);
+      expect(yield* read("s-root")).toBe(false);
     }),
   );
 });

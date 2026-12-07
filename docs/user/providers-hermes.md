@@ -124,11 +124,19 @@ waits for it, and T3 Code shows that work when it reconnects. Archiving a thread
 quitting T3 Code also tries to stop a turn T3 Code started.
 
 While a thread is connected to Hermes, T3 Code shows Hermes working whenever it is,
-including work T3 Code did not start, such as a message sent from another Hermes app
-or the results of delegated subtasks. A message you send meanwhile waits for that
-work to finish. T3 Code cannot stop such work on this Hermes version, and **Stop**
-says so; it ends when Hermes finishes. Background terminal processes Hermes started
-keep running after any Stop.
+including work T3 Code did not start, such as a message sent from another Hermes app,
+the results of delegated subtasks, or a finished background command Hermes asked to
+be notified about. A message you send meanwhile waits for that work to finish. T3 Code
+cannot stop such work on this Hermes version, and **Stop** says so; it ends when
+Hermes finishes. Background terminal processes Hermes started keep running after any
+Stop.
+
+A thread stays connected while Hermes works, while its delegated subtasks run, and
+while a background command that will notify Hermes runs, for up to 4 hours. Otherwise
+T3 Code disconnects after 2 idle minutes, and your next message reconnects. Work
+Hermes does in between appears only if it is still running then; a turn it finished
+meanwhile does not appear in the thread. Hermes' scheduled (cron) jobs don't report
+back to the thread.
 
 If T3 Code restarts while Hermes is working, Hermes keeps going. When T3 Code resumes
 the thread, it shows that turn running and ends it when Hermes finishes, instead of

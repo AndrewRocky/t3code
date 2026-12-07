@@ -28,7 +28,7 @@ const FULL_ACCESS_PROVIDER_CHECK_REASON =
 
 export interface HermesSessionDecoratorOptions {
   readonly registry: HermesRuntimeRegistry;
-  /** Work Hermes is doing for this thread that outlives the turn, such as background subagents. */
+  /** Work Hermes is doing for this thread that outlives the turn, such as background subagents or commands. */
   readonly pendingBackgroundWork?: (threadId: string) => Effect.Effect<boolean>;
 }
 
