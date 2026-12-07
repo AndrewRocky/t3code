@@ -29,11 +29,11 @@ function CommandPatternList({
   const handleAdd = () => {
     const trimmed = input.trim();
     if (!trimmed) {
-      setError(gt("Enter a command pattern."));
+      setError(gt`Enter a command pattern.`);
       return;
     }
     if (patterns.includes(trimmed)) {
-      setError(gt("That pattern is already in the list."));
+      setError(gt`That pattern is already in the list.`);
       return;
     }
     onChange([...patterns, trimmed]);
@@ -58,7 +58,7 @@ function CommandPatternList({
               <button
                 type="button"
                 className="text-muted-foreground/70 hover:text-foreground"
-                aria-label={gt("Remove {pattern}", { pattern })}
+                aria-label={gt`Remove ${{ pattern }}`}
                 onClick={() => onChange(patterns.filter((existing) => existing !== pattern))}
               >
                 <XIcon className="size-3" />
@@ -128,10 +128,8 @@ export function HermesCommandRulesSection({
       </p>
       <CommandPatternList
         idPrefix={`provider-instance-${instanceId}-command-allowlist`}
-        label={gt("Always allow")}
-        description={gt(
-          "Matching commands run without asking, in any permission mode. Commands with shell operators such as && or ; still ask.",
-        )}
+        label={gt`Always allow`}
+        description={gt`Matching commands run without asking, in any permission mode. Commands with shell operators such as && or ; still ask.`}
         // oxlint-disable-next-line t3code/no-untranslated-copy -- example command pattern
         placeholder="git status*"
         patterns={commandAllowlist}
@@ -139,8 +137,8 @@ export function HermesCommandRulesSection({
       />
       <CommandPatternList
         idPrefix={`provider-instance-${instanceId}-command-denylist`}
-        label={gt("Always block")}
-        description={gt("Matching commands are refused, even in Full access.")}
+        label={gt`Always block`}
+        description={gt`Matching commands are refused, even in Full access.`}
         // oxlint-disable-next-line t3code/no-untranslated-copy -- example command pattern
         placeholder="sudo *"
         patterns={commandDenylist}

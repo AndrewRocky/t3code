@@ -24371,5 +24371,20 @@
       }
     ]
   ],
-  "4ffc7bec32e0b867": ["Elementy nawigacji: włączone ", ["enabled"], " z ", ["total"]]
+  "4ffc7bec32e0b867": ["Elementy nawigacji: włączone ", ["enabled"], " z ", ["total"]],
+  "78390e8971f416ec": "Enter a command pattern.",
+  "2db3aac361d49c10": "That pattern is already in the list.",
+  "c40de9e24353c290": ["Remove ", ["pattern"]],
+  "bb83060b761c8f25": "Always allow",
+  "0de4964c3fd9229c": "Matching commands run without asking, in any permission mode. Commands with shell operators such as && or ; still ask.",
+  "769f916afa217ddb": "Always block",
+  "9981ffbe5692becc": "Matching commands are refused, even in Full access.",
+  "ed5335fc86dbdfce": "Glob patterns Hermes checks itself before a shell command reaches T3 Code for approval. Let routine commands through without a prompt, and block the ones that should never run. Changes reach Hermes' own config the next time a session starts.",
+  "86075da1da5b00b2": "Command rules",
+  "015d4a1a0fd3ae9d": "Path to the Hermes CLI binary.",
+  "f762a679fe8db80c": "HERMES_HOME path",
+  "0a7ff114b7527a31": "Hermes home directory holding config.yaml, .env, state.db and skills. It also selects which Hermes gateway daemon serves this instance.",
+  "dddea34bc6938cd5": "Trust worktrees of trusted projects",
+  "a807a1c535644c66": "Load project skills in git worktrees of a project trusted with `hermes skills trust`. A worktree can check out another branch, so its skills may differ from the trusted checkout's.",
+  "a501ad69f2898ea5": "hermes"
 }

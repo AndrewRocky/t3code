@@ -11,9 +11,8 @@ import {
 import { type HermesRuntimeRegistry, isHermesBusyRefusal } from "./runtime.ts";
 
 // The session decorator spreads the shared adapter's session object and
-// overrides single members, the way upstream decorates Grok's runtime. It
-// relies on the orchestrator calling `steerTurn` only for a running turn, in
-// the same FIFO effect lane as Stop.
+// overrides single members. It relies on the orchestrator calling `steerTurn`
+// only for a running turn, in the same FIFO effect lane as Stop.
 
 type Adapter = ProviderAdapter.ProviderAdapterV2["Service"];
 type Session = ProviderAdapter.ProviderAdapterV2SessionRuntime;
