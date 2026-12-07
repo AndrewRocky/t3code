@@ -179,6 +179,8 @@ export const spawnHermesRuntime = Effect.fn("HermesAdapter.spawnRuntime")(
       AcpSessionRuntime.layer({
         ...input,
         interruptPromptOnCancel: input.interruptPromptOnCancel ?? false,
+        // The gateway viewer advertises no mcpCapabilities but takes the user's HTTP MCP servers.
+        acceptsUnadvertisedHttpMcp: true,
         spawn: buildHermesAcpSpawnInput({
           settings: options.settings,
           cwd: input.cwd,
