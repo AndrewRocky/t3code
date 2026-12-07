@@ -125,6 +125,7 @@ const UNSCOPED_AGENT: AgentScopeShape = {
   oomKilled: () => Effect.succeed(false),
   stop: () => Effect.void,
   kill: () => Effect.succeed(false),
+  controlGroups: Effect.undefined,
   clear: () => Effect.void,
 };
 

@@ -60,7 +60,7 @@ export function hermesAcpVersionArgs(): ReadonlyArray<string> {
 }
 
 /**
- * An explicit approval or sandbox override asks for everything, as Grok does,
+ * An explicit approval or sandbox override asks for everything, as fx does,
  * so the override is never bypassed by YOLO.
  */
 export function hermesLaunchRuntimeMode(

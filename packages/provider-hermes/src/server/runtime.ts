@@ -30,8 +30,8 @@ import {
 import { type HermesAdmissionReader, hermesSessionBusy } from "./workState.ts";
 
 // Translates Hermes' gateway dialect into standard ACP before the shared adapter
-// sees it, like Grok's `makeXAiPromptCompletionRuntime`. It relies on one
-// session-update handler and turns sent through `prompt`, which the tests pin.
+// sees it. It relies on one session-update handler and turns sent through
+// `prompt`, which the tests pin.
 
 type Runtime = AcpSessionRuntime.AcpSessionRuntime["Service"];
 type SessionNotification = EffectAcpSchema.SessionNotification;
