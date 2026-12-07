@@ -1,6 +1,6 @@
 import { it } from "@effect/vitest";
 import type * as EffectAcpSchema from "effect-acp/compat";
-import type * as EffectAcpErrors from "effect-acp/errors";
+import * as EffectAcpErrors from "effect-acp/errors";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -46,7 +46,10 @@ const setup = Effect.fn(function* (input: {
   let baseHandler: Handler | undefined;
   const cancels = yield* Queue.unbounded<void>();
   const promptStarted = yield* Queue.unbounded<void>();
-  const promptReturn = yield* Deferred.make<EffectAcpSchema.PromptResponse>();
+  const promptReturn = yield* Deferred.make<
+    EffectAcpSchema.PromptResponse,
+    EffectAcpErrors.AcpError
+  >();
   const emit = (update: Update) =>
     baseHandler === undefined ? Effect.void : baseHandler({ sessionId: SESSION, update });
   const started = {
@@ -235,6 +238,54 @@ describe("Hermes work state", () => {
         { sessionUpdate: "user_message_chunk", content: { type: "text", text: "" } },
         turnText("done"),
         { sessionUpdate: "state_update", state: "idle", stopReason: "end_turn" },
+      ]);
+    }),
+  );
+
+  it.effect("ends its own turn idle with the error Hermes answered the prompt with", () =>
+    Effect.gen(function* () {
+      const fake = yield* setup({ followWorkState: true });
+      yield* fake.handle.runtime.start();
+      const prompt = yield* fake.startPrompt();
+      yield* Queue.take(fake.promptStarted);
+      yield* Deferred.fail(
+        fake.promptReturn,
+        new EffectAcpErrors.AcpRequestError({
+          code: -32603,
+          errorMessage: "acp_mcp_discovery_failed",
+        }),
+      );
+      yield* Fiber.await(prompt);
+
+      expect(yield* takeAll(fake.delivered)).toEqual([
+        { sessionUpdate: "user_message_chunk", content: { type: "text", text: "" } },
+        {
+          sessionUpdate: "state_update",
+          state: "idle",
+          stopReason: "error",
+          error: { code: -32603, message: "acp_mcp_discovery_failed" },
+        },
+      ]);
+    }),
+  );
+
+  it.effect("leaves a prompt that fails during a Stop to the adapter's interrupt", () =>
+    Effect.gen(function* () {
+      const fake = yield* setup({ followWorkState: true });
+      yield* fake.handle.runtime.start();
+      const prompt = yield* fake.startPrompt();
+      yield* Queue.take(fake.promptStarted);
+      const stop = yield* fake.handle.runtime.cancel.pipe(Effect.forkChild);
+      yield* Queue.take(fake.cancels);
+      yield* Deferred.fail(
+        fake.promptReturn,
+        new EffectAcpErrors.AcpRequestError({ code: -32800, errorMessage: "cancelled" }),
+      );
+      yield* Fiber.await(prompt);
+      yield* Fiber.await(stop);
+
+      expect(yield* takeAll(fake.delivered)).toEqual([
+        { sessionUpdate: "user_message_chunk", content: { type: "text", text: "" } },
       ]);
     }),
   );

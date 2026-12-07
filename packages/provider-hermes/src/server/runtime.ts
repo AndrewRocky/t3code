@@ -389,7 +389,11 @@ export const makeHermesRuntime = Effect.fn("HermesRuntime.make")(function* (
     session: string,
     state:
       | { readonly state: "running" }
-      | { readonly state: "idle"; readonly stopReason: EffectAcpSchema.StopReason },
+      | {
+          readonly state: "idle";
+          readonly stopReason: EffectAcpSchema.StopReason;
+          readonly error?: NonNullable<EffectAcpSchema.PromptResponse["error"]>;
+        },
   ) => deliver({ sessionId: session, update: { sessionUpdate: "state_update", ...state } });
 
   const beginForeignWork = Effect.fnUntraced(function* (session: string) {
@@ -733,15 +737,32 @@ export const makeHermesRuntime = Effect.fn("HermesRuntime.make")(function* (
     exit: Exit.Exit<EffectAcpSchema.PromptResponse, EffectAcpErrors.AcpError>,
   ) {
     openPrompts -= 1;
+    const stopping = stoppingPrompt === done;
     if (activePrompt === done) activePrompt = undefined;
-    if (stoppingPrompt === done) stoppingPrompt = undefined;
+    if (stopping) stoppingPrompt = undefined;
     yield* Deferred.succeed(done, undefined);
     const session = sessionId;
     if (session === undefined) return;
     yield* flushMedia(session);
-    // A failed prompt is finalized by the adapter itself.
-    if (!followWorkState || Exit.isFailure(exit) || openPrompts > 0) return;
-    yield* deliverWorkState(session, { state: "idle", stopReason: exit.value.stopReason });
+    if (!followWorkState || openPrompts > 0) return;
+    if (Exit.isSuccess(exit)) {
+      yield* deliverWorkState(session, { state: "idle", stopReason: exit.value.stopReason });
+    } else {
+      // Hermes answered with an error, so its work on this prompt is over: without an idle
+      // the adapter keeps following work that never ends and pins the session. A Stop's
+      // answer, and a lost connection, are the adapter's to finalize.
+      const error = Option.getOrUndefined(Exit.findErrorOption(exit));
+      if (stopping || error?._tag !== "AcpRequestError") return;
+      yield* Effect.logWarning("Hermes failed the prompt.", {
+        code: error.code,
+        message: error.errorMessage,
+      });
+      yield* deliverWorkState(session, {
+        state: "idle",
+        stopReason: "error",
+        error: { code: error.code, message: error.errorMessage },
+      });
+    }
     yield* followForeignWorkIfBusy(session);
   });
 
