@@ -499,6 +499,7 @@ const makePromptInactivityHarness = Effect.fnUntraced(function* (input: {
   ) => AcpSessionRuntime.AcpSessionRuntime["Service"]["prompt"];
   readonly cancelled?: Deferred.Deferred<void>;
   readonly followAgentWorkState?: boolean;
+  readonly closesPermissionToolCalls?: true;
   readonly sessionScope?: Scope.Scope;
 }) {
   const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -524,6 +525,7 @@ const makePromptInactivityHarness = Effect.fnUntraced(function* (input: {
             unsettledReplyVerifyGrace: input.unsettledReplyVerifyGrace,
           }),
       ...(input.followAgentWorkState === true ? { followAgentWorkState: true } : {}),
+      ...(input.closesPermissionToolCalls === true ? { closesPermissionToolCalls: true } : {}),
       makeRuntime: makeMockRuntime({
         childProcessSpawner,
         mockAgentPath: yield* bundledMockAgentPath,
@@ -5800,6 +5802,60 @@ describe("AcpAdapterV2", () => {
       const [approved] = yield* harness.terminals(1);
       assert.equal(approved?.status, "completed");
       assert.lengthOf(harness.natives, 1);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("expires an approval whose card the agent closes without an answer", () =>
+    Effect.gen(function* () {
+      const harness = yield* makePromptInactivityHarness({
+        environment: () => ({
+          T3_ACP_EMIT_TOOL_CALLS: "1",
+          T3_ACP_PERMISSION_TOOL_CALL_ID: "permission-card-1",
+        }),
+        runtimeMode: "approval-required",
+        closesPermissionToolCalls: true,
+      });
+      yield* harness.startTurn(1);
+      const pending = Option.getOrThrow(
+        yield* harness.runtime.events.pipe(
+          Stream.filter(
+            (event) =>
+              event.type === "runtime_request.updated" && event.runtimeRequest.status === "pending",
+          ),
+          Stream.runHead,
+        ),
+      );
+      if (pending.type !== "runtime_request.updated") {
+        return yield* Effect.die("Expected a pending approval");
+      }
+      // Hermes stops waiting (its approval timeout) and closes the card with no answer.
+      yield* harness.emitUpdate({
+        sessionId: "mock-session-1",
+        update: {
+          sessionUpdate: "tool_call_update",
+          toolCallId: "permission-card-1",
+          status: "failed",
+        },
+      });
+      const isCardTool = (event: ProviderAdapter.ProviderAdapterV2Event) =>
+        event.type === "turn_item.updated" &&
+        event.turnItem.type !== "approval_request" &&
+        event.turnItem.nativeItemRef?.nativeId === "permission-card-1";
+      const events = yield* harness.runtime.events.pipe(
+        Stream.takeUntil((event) => event.type === "turn.terminal" || isCardTool(event)),
+        Stream.runCollect,
+        Effect.map((collected) => Array.from(collected)),
+      );
+      assert.isFalse(events.some(isCardTool));
+      const terminal = events.at(-1);
+      assert.equal(terminal?.type === "turn.terminal" ? terminal.status : undefined, "completed");
+      const settled = events.flatMap((event) =>
+        event.type === "runtime_request.updated" &&
+        event.runtimeRequest.id === pending.runtimeRequest.id
+          ? [event.runtimeRequest.status]
+          : [],
+      );
+      assert.deepEqual(settled, ["expired"]);
     }).pipe(Effect.provide(layerTest)),
   );
 

@@ -43,6 +43,8 @@ const loadedCommandNames = process.env.T3_ACP_LOADED_COMMANDS?.split(",").filter
 // omp advertises a loaded session's commands only after it answers session/load.
 const loadedCommandsDelayMs = Number(process.env.T3_ACP_LOADED_COMMANDS_DELAY_MS ?? "");
 const emitToolCalls = process.env.T3_ACP_EMIT_TOOL_CALLS === "1";
+/** A permission card with a tool call of its own, as Hermes raises, instead of the tool's. */
+const permissionToolCallId = process.env.T3_ACP_PERMISSION_TOOL_CALL_ID;
 const emitInterleavedAssistantToolCalls =
   process.env.T3_ACP_EMIT_INTERLEAVED_ASSISTANT_TOOL_CALLS === "1";
 const emitV2Fidelity = process.env.T3_ACP_EMIT_V2_FIDELITY === "1";
@@ -1808,7 +1810,7 @@ const program = Effect.gen(function* () {
           subject: {
             type: "tool_call",
             toolCall: {
-              toolCallId,
+              toolCallId: permissionToolCallId ?? toolCallId,
               title: `\`${command}\``,
               kind: "execute",
               status: "pending",
@@ -1833,7 +1835,8 @@ const program = Effect.gen(function* () {
         cancelled =
           cancelled ||
           cancelledSessions.delete(requestedSessionId) ||
-          permission.outcome.outcome === "cancelled";
+          // An agent that withdrew its own card goes on without the tool, as Hermes does.
+          (permission.outcome.outcome === "cancelled" && permissionToolCallId === undefined);
 
         yield* agent.client.sessionUpdate({
           sessionId: requestedSessionId,

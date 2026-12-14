@@ -301,6 +301,9 @@ function makeHermesAcpAdapterFlavor(
     // Hermes enforces every mode natively, so every request it sends reaches the user.
     permissionDisposition: () => "ask",
     approvalOptions: hermesApprovalOptions,
+    // Hermes 1.0 closes a card it stops waiting on (its approval timeout, another client's
+    // answer); 0.23 dropped it silently, so there the card stays until Deny or Stop.
+    closesPermissionToolCalls: true,
     // Hermes words its refusals for the user (a lost turn names its `/discard` command); only its
     // machine-readable prefix is dropped.
     promptFailure: (cause) =>

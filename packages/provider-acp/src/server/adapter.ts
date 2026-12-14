@@ -645,6 +645,13 @@ export interface AcpAdapterV2Flavor {
   readonly answerablePermissionOptions?: (
     request: EffectAcpSchema.RequestPermissionRequest,
   ) => ReadonlyArray<EffectAcpSchema.PermissionOption>;
+  /**
+   * The agent closes a permission request's tool call once the request settles, including when
+   * it stops waiting on its own (a timeout, or an answer from another client) without
+   * `$/cancel_request`. That close withdraws a still-pending approval, and a close for a tool
+   * call the turn never ran belongs to the card alone, so it is not shown as a tool.
+   */
+  readonly closesPermissionToolCalls?: true;
   readonly onSessionEvent?: (
     event: AcpSessionRuntime.AcpSessionRuntimeEvent,
     cwd: string,
@@ -2677,12 +2684,16 @@ type PendingRuntimeRequest = {
   | {
       readonly type: "approval";
       readonly decision: Deferred.Deferred<ProviderApprovalDecision>;
+      readonly nativeSessionId: string;
     }
   | {
       readonly type: "user_input";
       readonly answers: Deferred.Deferred<ProviderUserInputAnswers | null>;
     }
 );
+
+const permissionCardKey = (sessionId: string, toolCallId: string) =>
+  `${sessionId}\u0000${toolCallId}`;
 
 /** Writers update `order` and `messages` in place; readers copy them out. */
 interface SnapshotMessageState {
@@ -3199,6 +3210,8 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           >(),
         );
         const pendingRuntimeRequests = yield* Ref.make(new Map<string, PendingRuntimeRequest>());
+        /** `closesPermissionToolCalls`: the session and tool call of each card not yet closed. */
+        const openPermissionCards = new Set<string>();
         const emitNativeResponseLifecycle =
           options.testHooks?.onNativeResponseLifecycle ?? (() => Effect.void);
         const nextElicitationOrdinal = yield* Ref.make(0);
@@ -8576,12 +8589,16 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               requestId,
               transportRequestId,
               decision,
+              nativeSessionId: params.sessionId,
               runtimeRequest,
               node,
               turnItem,
             });
             return updated;
           });
+          if (flavor.closesPermissionToolCalls === true) {
+            openPermissionCards.add(permissionCardKey(params.sessionId, nativeRequestId));
+          }
           yield* emitProviderEvent({
             type: "node.updated",
             driver,
@@ -8847,6 +8864,69 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 });
               }),
             { concurrency: 1, discard: true },
+          );
+        });
+
+        /** See `closesPermissionToolCalls`; true when the update closes a card and is not a tool's. */
+        const settlePermissionToolCallClose = Effect.fnUntraced(function* (
+          notification: EffectAcpSchema.SessionNotification,
+        ) {
+          const update = notification.update;
+          if (
+            update.sessionUpdate !== "tool_call_update" ||
+            (update.status !== "completed" && update.status !== "failed")
+          ) {
+            return false;
+          }
+          const withdrawn = yield* Ref.modify(pendingRuntimeRequests, (current) => {
+            for (const [key, request] of current) {
+              if (
+                request.type === "approval" &&
+                request.nativeSessionId === notification.sessionId &&
+                request.runtimeRequest.nativeRequestRef?.nativeId === update.toolCallId
+              ) {
+                const updated = new Map(current);
+                updated.delete(key);
+                return [request, updated] as const;
+              }
+            }
+            return [undefined, current] as const;
+          });
+          if (withdrawn !== undefined && (yield* Deferred.succeed(withdrawn.decision, "cancel"))) {
+            const now = yield* DateTime.now;
+            yield* emitProviderEvent({
+              type: "runtime_request.updated",
+              driver,
+              threadId: withdrawn.node.threadId,
+              runtimeRequest: { ...withdrawn.runtimeRequest, status: "expired", resolvedAt: now },
+            });
+            yield* emitProviderEvent({
+              type: "node.updated",
+              driver,
+              node: { ...withdrawn.node, status: "cancelled", completedAt: now },
+            });
+            yield* emitProviderEvent({
+              type: "turn_item.updated",
+              driver,
+              turnItem: {
+                ...withdrawn.turnItem,
+                status: "cancelled",
+                completedAt: now,
+                updatedAt: now,
+              },
+            });
+          }
+          if (
+            !openPermissionCards.delete(
+              permissionCardKey(notification.sessionId, update.toolCallId),
+            )
+          )
+            return false;
+          const context = yield* Ref.get(activeTurn);
+          return !(
+            context !== null &&
+            notification.sessionId === (yield* Ref.get(activeSessionId)) &&
+            context.tools.has(update.toolCallId)
           );
         });
 
@@ -9270,6 +9350,12 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 normalized.update.status === "completed"
               ) {
                 yield* markSessionCompacted(normalized.sessionId, normalized.update.compactionId);
+              }
+              if (
+                flavor.closesPermissionToolCalls === true &&
+                (yield* settlePermissionToolCallClose(normalized))
+              ) {
+                return;
               }
               yield* handleSessionUpdate(normalized);
             },
