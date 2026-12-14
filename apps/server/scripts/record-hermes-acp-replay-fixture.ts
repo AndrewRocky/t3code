@@ -490,11 +490,8 @@ const recordScenario = Effect.fn("recordHermesScenario")(function* (fixtureName:
         }).pipe(Effect.provideService(Scope.Scope, scope)),
       ).pipe(
         Layer.provide(
-          Layer.mergeAll(
-            TestProviderHost.layer().pipe(Layer.provide(NodeServices.layer)),
-            NodeServices.layer,
-            NodeCrypto.layer,
-            IdAllocator.layer,
+          Layer.mergeAll(TestProviderHost.layer(), IdAllocator.layer).pipe(
+            Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
           ),
         ),
       ),
@@ -535,11 +532,9 @@ const recordScenario = Effect.fn("recordHermesScenario")(function* (fixtureName:
   );
   const result = yield* runOrchestratorV2Scenario(scenario, { afterSteps: waitForHermesIdle }).pipe(
     Effect.provide(
-      ProviderReplayHarness.layerWithRegistry(
-        scenario,
-        layerRegistry,
-        variant.runContinuationWorker === true ? { runContinuationWorker: true } : {},
-      ),
+      ProviderReplayHarness.layerWithRegistry(scenario, layerRegistry, {
+        settings: ProviderReplayHarness.enabledInstanceSettings(variant),
+      }),
     ),
     provideDeterministicTestRuntime,
     Effect.scoped,

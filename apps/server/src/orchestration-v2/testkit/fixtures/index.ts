@@ -703,7 +703,6 @@ export const ORCHESTRATOR_REPLAY_FIXTURES: ReadonlyArray<OrchestratorReplayFixtu
           import.meta.url,
         ),
         modelSelection: HERMES_MODEL_SELECTION,
-        runContinuationWorker: true,
         assertOutput: assertHermesBackgroundSubagentOutput,
       },
     ],

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- the stream rewrite is synchronous: statSync checks a tag's file mid-chunk.
 // Hermes shares a file by writing `MEDIA:/absolute/path` in its reply; its
 // messaging gateway turns those into attachments, its ACP layer does not. T3
 // already renders a Markdown image with an absolute-path source on every

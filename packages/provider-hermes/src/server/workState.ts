@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads beside node:sqlite, in one synchronous step.
+// oxlint-disable effecttsgo/node-builtin-import -- reads beside node:sqlite, in one synchronous step.
 import * as NodeFS from "node:fs";
 import * as NodeSqlite from "node:sqlite";
 

@@ -128,7 +128,9 @@ function layerHermesProviderAdapterRegistryReplay(
         }).pipe(Effect.provideService(Scope.Scope, scope)),
       ).pipe(
         Layer.provide(
-          Layer.mergeAll(layerHost, NodeServices.layer, NodeCrypto.layer, IdAllocator.layer),
+          Layer.mergeAll(layerHost, IdAllocator.layer).pipe(
+            Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+          ),
         ),
         // Held inbound lines must not outlive the scenario and wedge teardown.
         Layer.merge(
